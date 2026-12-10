@@ -3,7 +3,7 @@
 ## Context
 It is a heavy Mumbai monsoon evening and **LocalKart** (a food and grocery delivery platform) is hit by a massive checkout surge. Latency spikes, payments fail intermittently, and orders silently break — yet customers and ops only see symptoms.
 
-You are given a Docker Compose microservices environment (`frontend`, `checkoutservice`, `cartservice`, `redis-cart`, `productcatalogservice`, `currencyservice`, `paymentservice`, `shippingservice`, `adservice`, monsoon load generator) wired to the Grafana LGTM stack (`Prometheus`, `Loki`, `Tempo`, `Grafana`, `OTel Collector`, plus optional `Pyroscope` and `k6`).
+You are given a Docker Compose microservices environment (`frontend`, `checkoutservice`, `cartservice`, `redis-cart`, `productcatalogservice`, `currencyservice`, `paymentservice`, `shippingservice`, monsoon load generator) wired to the Grafana LGTM stack (`OTel Collector`, `Prometheus`, `Loki`, `Tempo`, `Grafana`, plus optional `Pyroscope` profiling profile and `k6`).
 
 Inside the running platform are **pre-planted hidden faults**:
 - Slow database / catalog lookups
