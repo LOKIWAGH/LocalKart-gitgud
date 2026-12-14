@@ -32,7 +32,6 @@ namespace cartservice.cartstore
 
         public async Task AddItemAsync(string userId, string productId, int quantity)
         {
-            Console.WriteLine($"AddItemAsync called with userId={userId}, productId={productId}, quantity={quantity}");
 
             try
             {
@@ -67,7 +66,6 @@ namespace cartservice.cartstore
 
         public async Task EmptyCartAsync(string userId)
         {
-            Console.WriteLine($"EmptyCartAsync called with userId={userId}");
 
             try
             {
@@ -82,10 +80,14 @@ namespace cartservice.cartstore
 
         public async Task<Hipstershop.Cart> GetCartAsync(string userId)
         {
-            Console.WriteLine($"GetCartAsync called with userId={userId}");
 
             try
             {
+                if (Environment.GetEnvironmentVariable("FAULT_SLOW_REDIS") == "1")
+                {
+                    // Model a slow cache lookup under checkout traffic.
+                    await Task.Delay(250);
+                }
                 // Access the cart from the cache
                 var value = await _cache.GetAsync(userId);
 

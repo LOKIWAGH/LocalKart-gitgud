@@ -40,7 +40,7 @@ class HipsterShopServer {
    */
   static ChargeServiceHandler(call, callback) {
     try {
-      logger.info(`PaymentService#Charge invoked with request ${JSON.stringify(call.request)}`);
+      logger.info({ currency_code: call.request.amount?.currency_code }, 'PaymentService#Charge invoked');
       const response = charge(call.request);
       callback(null, response);
     } catch (err) {

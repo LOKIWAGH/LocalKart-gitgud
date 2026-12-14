@@ -19,6 +19,8 @@ import (
 	"flag"
 	"fmt"
 	"net"
+	"net/http"
+	_ "net/http/pprof"
 	"os"
 	"os/signal"
 	"strings"
@@ -70,6 +72,13 @@ func init() {
 }
 
 func main() {
+	if pprofPort := os.Getenv("PPROF_PORT"); pprofPort != "" {
+		go func() {
+			if err := http.ListenAndServe(":"+pprofPort, nil); err != nil {
+				log.Errorf("pprof listener failed: %v", err)
+			}
+		}()
+	}
 	if os.Getenv("ENABLE_TRACING") == "1" {
 		err := initTracing()
 		if err != nil {

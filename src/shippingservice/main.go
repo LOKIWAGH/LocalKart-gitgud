@@ -16,10 +16,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"cloud.google.com/go/profiler"
@@ -48,6 +51,7 @@ const (
 )
 
 var log *logrus.Logger
+var liveShippingFault atomic.Bool
 
 func init() {
 	log = logrus.New()
@@ -64,6 +68,35 @@ func init() {
 }
 
 func main() {
+	if adminPort := os.Getenv("CHAOS_ADMIN_PORT"); adminPort != "" {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/admin/fault", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			if token := os.Getenv("CHAOS_ADMIN_TOKEN"); token != "" && r.Header.Get("Authorization") != "Bearer "+token {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			var request struct {
+				Enabled *bool `json:"enabled"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&request); err != nil || request.Enabled == nil {
+				http.Error(w, "expected JSON boolean enabled", http.StatusBadRequest)
+				return
+			}
+			liveShippingFault.Store(*request.Enabled)
+			log.WithField("enabled", *request.Enabled).Warn("live shipping fault toggled")
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]bool{"enabled": liveShippingFault.Load()})
+		})
+		go func() {
+			if err := http.ListenAndServe(":"+adminPort, mux); err != nil {
+				log.Errorf("chaos admin listener failed: %v", err)
+			}
+		}()
+	}
 	otel.SetTextMapPropagator(
 		propagation.NewCompositeTextMapPropagator(
 			propagation.TraceContext{}, propagation.Baggage{}))
@@ -152,6 +185,10 @@ func (s *server) ShipOrder(ctx context.Context, in *pb.ShipOrderRequest) (*pb.Sh
 	tlog := logWithTrace(ctx)
 	tlog.Info("[ShipOrder] received request")
 	defer tlog.Info("[ShipOrder] completed request")
+	if liveShippingFault.Load() {
+		tlog.WithField("fault", "live_shipping_failure").Warn("shipping unavailable")
+		return nil, status.Error(codes.Unavailable, "shipping temporarily unavailable")
+	}
 	// 1. Create a Tracking ID
 	baseAddress := fmt.Sprintf("%s, %s, %s", in.Address.StreetAddress, in.Address.City, in.Address.State)
 	id := CreateTrackingId(baseAddress)

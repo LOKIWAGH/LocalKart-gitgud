@@ -1,0 +1,31 @@
+pyroscope.scrape "catalog" {
+  targets = [
+    {"__address__" = "productcatalogservice:6060", "service_name" = "productcatalogservice"},
+  ]
+  scrape_interval = "30s"
+  profiling_config {
+    profile.memory {
+      enabled = true
+      path    = "/debug/pprof/heap"
+    }
+    profile.process_cpu {
+      enabled = false
+    }
+    profile.goroutine {
+      enabled = false
+    }
+    profile.block {
+      enabled = false
+    }
+    profile.mutex {
+      enabled = false
+    }
+  }
+  forward_to = [pyroscope.write.local.receiver]
+}
+
+pyroscope.write "local" {
+  endpoint {
+    url = "http://pyroscope:4040"
+  }
+}

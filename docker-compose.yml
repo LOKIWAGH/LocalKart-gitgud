@@ -1,0 +1,182 @@
+name: localkart
+
+x-app-telemetry: &app-telemetry
+  COLLECTOR_SERVICE_ADDR: otel-collector:4317
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  OTEL_TRACES_SAMPLER: always_on
+  ENABLE_TRACING: "1"
+  DISABLE_PROFILER: "1"
+
+services:
+  frontend:
+    image: ghcr.io/grafanamumbai/localkart-frontend:latest
+    build: ./src/frontend
+    mem_limit: 192m
+    ports: ["8080:8080"]
+    environment:
+      <<: *app-telemetry
+      PORT: "8080"
+      OTEL_SERVICE_NAME: frontend
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      CURRENCY_SERVICE_ADDR: currencyservice:7000
+      CART_SERVICE_ADDR: cartservice:7070
+      SHIPPING_SERVICE_ADDR: shippingservice:50051
+      CHECKOUT_SERVICE_ADDR: checkoutservice:5050
+    depends_on: [productcatalogservice, currencyservice, cartservice, shippingservice, checkoutservice]
+
+  checkoutservice:
+    image: ghcr.io/grafanamumbai/localkart-checkoutservice:latest
+    build: ./src/checkoutservice
+    mem_limit: 192m
+    environment:
+      <<: *app-telemetry
+      PORT: "5050"
+      OTEL_SERVICE_NAME: checkoutservice
+      FAULT_RETRY_STORM: "1"
+      FAULT_INR_TOTAL: "1"
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      SHIPPING_SERVICE_ADDR: shippingservice:50051
+      PAYMENT_SERVICE_ADDR: paymentservice:50051
+      CURRENCY_SERVICE_ADDR: currencyservice:7000
+      CART_SERVICE_ADDR: cartservice:7070
+    depends_on: [productcatalogservice, shippingservice, paymentservice, currencyservice, cartservice]
+
+  cartservice:
+    image: ghcr.io/grafanamumbai/localkart-cartservice:latest
+    build:
+      context: ./src/cartservice/src
+    mem_limit: 256m
+    environment:
+      <<: *app-telemetry
+      OTEL_SERVICE_NAME: cartservice
+      REDIS_ADDR: redis-cart:6379
+      ASPNETCORE_HTTP_PORTS: "7070"
+      FAULT_SLOW_REDIS: "1"
+    depends_on: [redis-cart]
+
+  redis-cart:
+    image: redis:7.4.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 128m
+
+  productcatalogservice:
+    image: ghcr.io/grafanamumbai/localkart-productcatalogservice:latest
+    build: ./src/productcatalogservice
+    mem_limit: 256m
+    environment:
+      <<: *app-telemetry
+      PORT: "3550"
+      OTEL_SERVICE_NAME: productcatalogservice
+      DISABLE_PROFILER: "0"
+      FAULT_CATALOG_LEAK: "1"
+      PPROF_PORT: "6060"
+
+  currencyservice:
+    image: ghcr.io/grafanamumbai/localkart-currencyservice:latest
+    build: ./src/currencyservice
+    mem_limit: 128m
+    environment:
+      <<: *app-telemetry
+      PORT: "7000"
+      OTEL_SERVICE_NAME: currencyservice
+
+  paymentservice:
+    image: ghcr.io/grafanamumbai/localkart-paymentservice:latest
+    build: ./src/paymentservice
+    mem_limit: 128m
+    environment:
+      <<: *app-telemetry
+      PORT: "50051"
+      OTEL_SERVICE_NAME: paymentservice
+      FAULT_PAYMENT_FAILURES: "1"
+      FAULT_PAYMENT_FAILURE_RATE: "0.12"
+
+  shippingservice:
+    image: ghcr.io/grafanamumbai/localkart-shippingservice:latest
+    build: ./src/shippingservice
+    mem_limit: 128m
+    ports: ["127.0.0.1:8081:8081"]
+    environment:
+      <<: *app-telemetry
+      PORT: "50051"
+      OTEL_SERVICE_NAME: shippingservice
+      CHAOS_ADMIN_PORT: "8081"
+
+  loadgenerator:
+    image: ghcr.io/grafanamumbai/localkart-loadgenerator:latest
+    build: ./src/loadgenerator
+    mem_limit: 192m
+    environment:
+      FRONTEND_ADDR: frontend:8080
+      USERS: ${USERS:-7}
+      RATE: ${RATE:-1}
+      MONSOON_SURGE: ${MONSOON_SURGE:-0}
+      COLLECTOR_SERVICE_ADDR: otel-collector:4317
+    depends_on: [frontend]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes: ["./observability/compose/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro"]
+    mem_limit: 256m
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=8h", "--storage.tsdb.retention.size=512MB", "--enable-feature=exemplar-storage"]
+    volumes: ["./observability/compose/prometheus.yaml:/etc/prometheus/prometheus.yml:ro", "prometheus-data:/prometheus"]
+    mem_limit: 384m
+
+  loki:
+    image: grafana/loki:3.3.2
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes: ["./observability/compose/loki.yaml:/etc/loki/config.yaml:ro", "loki-data:/loki"]
+    mem_limit: 384m
+
+  alloy:
+    image: grafana/alloy:v1.5.1
+    command: ["run", "/etc/alloy/config.alloy"]
+    volumes: ["./observability/compose/config.alloy:/etc/alloy/config.alloy:ro", "/var/run/docker.sock:/var/run/docker.sock:ro"]
+    mem_limit: 128m
+    depends_on: [loki]
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo/config.yaml"]
+    environment:
+      GOMEMLIMIT: 192MiB
+    volumes: ["./observability/compose/tempo.yaml:/etc/tempo/config.yaml:ro", "tempo-data:/var/tempo"]
+    mem_limit: 256m
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes: ["./observability/compose/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro", "grafana-data:/var/lib/grafana"]
+    mem_limit: 256m
+    depends_on: [prometheus, loki, tempo]
+
+  pyroscope:
+    image: grafana/pyroscope:1.10.0
+    profiles: ["profiling"]
+    command: ["-config.file=/etc/pyroscope/config.yaml"]
+    ports: ["127.0.0.1:4040:4040"]
+    volumes: ["./observability/compose/pyroscope.yaml:/etc/pyroscope/config.yaml:ro", "pyroscope-data:/var/lib/pyroscope"]
+    mem_limit: 256m
+
+  profile-scraper:
+    image: grafana/alloy:v1.5.1
+    profiles: ["profiling"]
+    command: ["run", "/etc/alloy/profiles.alloy"]
+    volumes: ["./observability/compose/profiles.alloy:/etc/alloy/profiles.alloy:ro"]
+    mem_limit: 160m
+    depends_on: [productcatalogservice, pyroscope]
+
+volumes:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:
+  pyroscope-data:

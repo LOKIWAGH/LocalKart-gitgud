@@ -13,6 +13,9 @@
 // limitations under the License.
 
 using System;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Grpc.Core;
 using Microsoft.Extensions.Logging;
@@ -33,19 +36,52 @@ namespace cartservice.services
 
         public async override Task<Empty> AddItem(AddItemRequest request, ServerCallContext context)
         {
+            LogRequest("AddItem");
             await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
             return Empty;
         }
 
         public override Task<Cart> GetCart(GetCartRequest request, ServerCallContext context)
         {
+            LogRequest("GetCart");
             return _cartStore.GetCartAsync(request.UserId);
         }
 
         public async override Task<Empty> EmptyCart(EmptyCartRequest request, ServerCallContext context)
         {
+            LogRequest("EmptyCart");
             await _cartStore.EmptyCartAsync(request.UserId);
             return Empty;
         }
+
+        private static void LogRequest(string operation)
+        {
+            var span = Activity.Current;
+            Console.WriteLine(JsonSerializer.Serialize(new CartLogEntry
+            {
+                Severity = "info",
+                Message = operation,
+                TraceId = span?.TraceId.ToString(),
+                SpanId = span?.SpanId.ToString()
+            }, CartLogJsonContext.Default.CartLogEntry));
+        }
     }
+
+    internal sealed class CartLogEntry
+    {
+        [JsonPropertyName("severity")]
+        public string Severity { get; set; }
+
+        [JsonPropertyName("message")]
+        public string Message { get; set; }
+
+        [JsonPropertyName("trace_id")]
+        public string TraceId { get; set; }
+
+        [JsonPropertyName("span_id")]
+        public string SpanId { get; set; }
+    }
+
+    [JsonSerializable(typeof(CartLogEntry))]
+    internal partial class CartLogJsonContext : JsonSerializerContext { }
 }

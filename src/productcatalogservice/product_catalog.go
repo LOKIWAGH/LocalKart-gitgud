@@ -16,11 +16,13 @@ package main
 
 import (
 	"context"
+	"os"
 	"strings"
+	"sync"
 	"time"
 
-	"github.com/sirupsen/logrus"
 	pb "github.com/GoogleCloudPlatform/microservices-demo/src/productcatalogservice/genproto"
+	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
@@ -29,6 +31,20 @@ import (
 type productCatalog struct {
 	pb.UnimplementedProductCatalogServiceServer
 	catalog pb.ListProductsResponse
+}
+
+var retainedCatalogRequests struct {
+	sync.Mutex
+	data [][]byte
+}
+
+func retainCatalogRequest() {
+	if os.Getenv("FAULT_CATALOG_LEAK") != "1" {
+		return
+	}
+	retainedCatalogRequests.Lock()
+	defer retainedCatalogRequests.Unlock()
+	retainedCatalogRequests.data = append(retainedCatalogRequests.data, make([]byte, 8192))
 }
 
 func (p *productCatalog) Check(ctx context.Context, req *healthpb.HealthCheckRequest) (*healthpb.HealthCheckResponse, error) {
@@ -41,6 +57,7 @@ func (p *productCatalog) Watch(req *healthpb.HealthCheckRequest, ws healthpb.Hea
 
 func (p *productCatalog) ListProducts(ctx context.Context, _ *pb.Empty) (*pb.ListProductsResponse, error) {
 	time.Sleep(extraLatency)
+	retainCatalogRequest()
 
 	products := p.parseCatalog()
 	logWithTrace(ctx).WithFields(logrus.Fields{
@@ -52,6 +69,7 @@ func (p *productCatalog) ListProducts(ctx context.Context, _ *pb.Empty) (*pb.Lis
 
 func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductRequest) (*pb.Product, error) {
 	time.Sleep(extraLatency)
+	retainCatalogRequest()
 
 	catalog := p.parseCatalog()
 	for _, product := range catalog {

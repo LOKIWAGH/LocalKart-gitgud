@@ -216,6 +216,22 @@ header .navbar.sub-navbar .navbar-brand {
   padding: 0;
 }
 
+header .localkart-brand {
+  color: #275340;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+header .localkart-brand small {
+  display: block;
+  color: #667769;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 header .navbar.sub-navbar a {
   color: #b4b2bb;
 }
@@ -378,28 +394,6 @@ similar to that of the hot-products-row.
   background-color: #570D2E;
   width: 100%;
   margin: 0;
-}
-
-/* Ad */
-
-.ad {
-  position: relative;
-  background-color: #FF9A9B;
-  font-size: 24px;
-  text-align: center;
-}
-
-/* "Ad" text. */
-.ad strong {
-  position: absolute;
-  top: 6px;
-  left: 12px;
-  font-size: 14px;
-  font-weight: normal;
-}
-
-.ad a {
-  color: black;
 }
 
 /* Product */

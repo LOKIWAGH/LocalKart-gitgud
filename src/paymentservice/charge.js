@@ -16,6 +16,9 @@ const cardValidator = require('simple-card-validator');
 const { v4: uuidv4 } = require('uuid');
 const logger = require('./logger').child({ component: 'charge' });
 
+const faultEnabled = process.env.FAULT_PAYMENT_FAILURES === '1';
+const failureRate = Math.min(1, Math.max(0, Number(process.env.FAULT_PAYMENT_FAILURE_RATE || '0.12')));
+
 
 class CreditCardError extends Error {
   constructor (message) {
@@ -68,6 +71,13 @@ module.exports = function charge (request) {
   const currentYear = new Date().getFullYear();
   const { credit_card_expiration_year: year, credit_card_expiration_month: month } = creditCard;
   if ((currentYear * 12 + currentMonth) > (year * 12 + month)) { throw new ExpiredCreditCard(cardNumber.replace('-', ''), month, year); }
+
+  if (faultEnabled && Math.random() < failureRate) {
+    const error = new Error('Payment processor temporarily unavailable');
+    error.code = 14; // gRPC UNAVAILABLE, so the caller can observe and retry it.
+    logger.warn({ fault: 'processor_unavailable', currency_code: amount.currency_code }, error.message);
+    throw error;
+  }
 
   logger.info(`Transaction processed: ${cardType} ending ${cardNumber.substr(-4)} \
     Amount: ${amount.currency_code}${amount.units}.${amount.nanos}`);

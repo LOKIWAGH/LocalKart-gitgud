@@ -292,6 +292,11 @@ func (cs *checkoutService) PlaceOrder(ctx context.Context, req *pb.PlaceOrderReq
 		multPrice := money.MultiplySlow(*it.Cost, uint32(it.GetItem().GetQuantity()))
 		total = money.Must(money.Sum(total, multPrice))
 	}
+	if req.UserCurrency == "INR" && os.Getenv("FAULT_INR_TOTAL") == "1" {
+		// A small fee discrepancy intentionally remains visible in the charged amount.
+		total.Units++
+		tlog.WithFields(logrus.Fields{"fault": "inr_total_mismatch", "charged_units": total.Units, "currency_code": total.CurrencyCode}).Warn("checkout total adjusted")
+	}
 
 	txID, err := cs.chargeCard(ctx, &total, req.CreditCard)
 	if err != nil {
@@ -405,6 +410,10 @@ func (cs *checkoutService) prepOrderItems(ctx context.Context, items []*pb.CartI
 }
 
 func (cs *checkoutService) convertCurrency(ctx context.Context, from *pb.Money, toCurrency string) (*pb.Money, error) {
+	if from.GetCurrencyCode() == toCurrency {
+		copy := *from
+		return &copy, nil
+	}
 	result, err := pb.NewCurrencyServiceClient(cs.currencySvcConn).Convert(ctx, &pb.CurrencyConversionRequest{
 		From:   from,
 		ToCode: toCurrency})
@@ -415,13 +424,23 @@ func (cs *checkoutService) convertCurrency(ctx context.Context, from *pb.Money, 
 }
 
 func (cs *checkoutService) chargeCard(ctx context.Context, amount *pb.Money, paymentInfo *pb.CreditCardInfo) (string, error) {
-	paymentResp, err := pb.NewPaymentServiceClient(cs.paymentSvcConn).Charge(ctx, &pb.ChargeRequest{
-		Amount:     amount,
-		CreditCard: paymentInfo})
-	if err != nil {
-		return "", fmt.Errorf("could not charge the card: %+v", err)
+	request := &pb.ChargeRequest{Amount: amount, CreditCard: paymentInfo}
+	client := pb.NewPaymentServiceClient(cs.paymentSvcConn)
+	attempts := 1
+	if os.Getenv("FAULT_RETRY_STORM") == "1" {
+		attempts = 4
 	}
-	return paymentResp.GetTransactionId(), nil
+	for attempt := 1; attempt <= attempts; attempt++ {
+		paymentResp, err := client.Charge(ctx, request)
+		if err == nil {
+			return paymentResp.GetTransactionId(), nil
+		}
+		logWithTrace(ctx).WithFields(logrus.Fields{"attempt": attempt, "fault": "payment_retry"}).Warnf("charge failed: %v", err)
+		if attempt == attempts {
+			return "", fmt.Errorf("could not charge the card: %+v", err)
+		}
+	}
+	return "", fmt.Errorf("payment retry exhausted")
 }
 
 func (cs *checkoutService) shipOrder(ctx context.Context, address *pb.Address, items []*pb.CartItem) (string, error) {

@@ -16,15 +16,10 @@ package main
 
 import (
 	"context"
-	"time"
 
 	pb "github.com/GoogleCloudPlatform/microservices-demo/src/frontend/genproto"
 
 	"github.com/pkg/errors"
-)
-
-const (
-	avoidNoopCurrencyConversionRPC = false
 )
 
 func (fe *frontendServer) getCurrencies(ctx context.Context) ([]string, error) {
@@ -75,7 +70,7 @@ func (fe *frontendServer) insertCart(ctx context.Context, userID, productID stri
 }
 
 func (fe *frontendServer) convertCurrency(ctx context.Context, money *pb.Money, currency string) (*pb.Money, error) {
-	if avoidNoopCurrencyConversionRPC && money.GetCurrencyCode() == currency {
+	if money.GetCurrencyCode() == currency {
 		return money, nil
 	}
 	return pb.NewCurrencyServiceClient(fe.currencySvcConn).
@@ -94,14 +89,4 @@ func (fe *frontendServer) getShippingQuote(ctx context.Context, items []*pb.Cart
 	}
 	localized, err := fe.convertCurrency(ctx, quote.GetCostUsd(), currency)
 	return localized, errors.Wrap(err, "failed to convert currency for shipping cost")
-}
-
-func (fe *frontendServer) getAd(ctx context.Context, ctxKeys []string) ([]*pb.Ad, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Millisecond*100)
-	defer cancel()
-
-	resp, err := pb.NewAdServiceClient(fe.adSvcConn).GetAds(ctx, &pb.AdRequest{
-		ContextKeys: ctxKeys,
-	})
-	return resp.GetAds(), errors.Wrap(err, "failed to get ads")
 }

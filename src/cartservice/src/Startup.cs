@@ -10,6 +10,8 @@ using Microsoft.Extensions.Hosting;
 using cartservice.cartstore;
 using cartservice.services;
 using Microsoft.Extensions.Caching.StackExchangeRedis;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
 namespace cartservice
 {
@@ -57,6 +59,14 @@ namespace cartservice
 
 
             services.AddGrpc();
+            if (Configuration["ENABLE_TRACING"] == "1")
+            {
+                services.AddOpenTelemetry()
+                    .ConfigureResource(resource => resource.AddService("cartservice"))
+                    .WithTracing(tracing => tracing
+                        .AddAspNetCoreInstrumentation()
+                        .AddOtlpExporter());
+            }
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.

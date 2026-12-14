@@ -1,0 +1,93 @@
+name: Verify starter stack
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: python3 -m json.tool src/productcatalogservice/products.json > /dev/null
+      - run: python3 -m py_compile src/loadgenerator/locustfile.py
+      - run: node --check src/paymentservice/charge.js
+      - run: node --check src/paymentservice/server.js
+
+  go:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [frontend, checkoutservice, productcatalogservice, shippingservice]
+    defaults:
+      run:
+        working-directory: src/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/${{ matrix.service }}/go.mod
+          cache-dependency-path: src/${{ matrix.service }}/go.sum
+      - run: go test ./...
+
+  cart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build src/cartservice/src/cartservice.csproj --configuration Release
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      USERS: "3"
+      RATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start clean Compose stack
+        run: docker compose up --build --detach
+      - name: Check storefront and empty Grafana
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --max-time 5 http://localhost:8080/ > /tmp/storefront.html &&
+               curl --fail --silent --max-time 5 http://localhost:3000/api/health > /tmp/grafana-health.json; then
+              break
+            fi
+            sleep 5
+          done
+          grep -q "LocalKart" /tmp/storefront.html
+          curl --fail --silent --user admin:admin http://localhost:3000/api/datasources > /tmp/datasources.json
+          python3 - <<'PY'
+          import json
+          sources = json.load(open('/tmp/datasources.json'))
+          assert {item['type'] for item in sources} == {'prometheus', 'loki', 'tempo'}
+          PY
+          curl --fail --silent --user admin:admin http://localhost:3000/api/search > /tmp/dashboards.json
+          python3 - <<'PY'
+          import json
+          assert json.load(open('/tmp/dashboards.json')) == []
+          PY
+      - name: Check optional profiling services
+        run: |
+          docker compose --profile profiling up --detach pyroscope profile-scraper
+          sleep 40
+          test -n "$(docker compose --profile profiling ps --status running --quiet profile-scraper)"
+          curl --fail --silent --max-time 5 http://localhost:4040/ > /dev/null
+      - name: Capture container state
+        if: always()
+        run: |
+          docker compose ps
+          docker stats --no-stream || true
+          docker compose logs --tail=80
+      - name: Tear down stack
+        if: always()
+        run: docker compose down --volumes
