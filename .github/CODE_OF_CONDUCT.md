@@ -1,43 +1,37 @@
-# Contributor Code of Conduct
+# Code of Conduct — Observability Hackathon 2026
 
-As contributors and maintainers of this project,
-and in the interest of fostering an open and welcoming community,
-we pledge to respect all people who contribute through reporting issues,
-posting feature requests, updating documentation,
-submitting pull requests or patches, and other activities.
+**Event:** Observability Hackathon 2026 (Grafana & Friends Mumbai)  
+**Applies To:** All hackathon attendees, team members, mentors, judges, volunteers, and organizers.
 
-We are committed to making participation in this project
-a harassment-free experience for everyone,
-regardless of level of experience, gender, gender identity and expression,
-sexual orientation, disability, personal appearance,
-body size, race, ethnicity, age, religion, or nationality.
+---
 
-Examples of unacceptable behavior by participants include:
+## 1. Our Standard
 
-* The use of sexualized language or imagery
-* Personal attacks
-* Trolling or insulting/derogatory comments
-* Public or private harassment
-* Publishing other's private information,
-such as physical or electronic
-addresses, without explicit permission
-* Other unethical or unprofessional conduct.
+This hackathon is a hands-on, in-person engineering event built around learning, practical debugging, and open-source observability. Every participant has the right to a safe, welcoming, and fair environment regardless of background, experience level, gender, identity, disability, age, religion, or affiliation.
 
-Project maintainers have the right and responsibility to remove, edit, or reject
-comments, commits, code, wiki edits, issues, and other contributions
-that are not aligned to this Code of Conduct.
-By adopting this Code of Conduct,
-project maintainers commit themselves to fairly and consistently
-applying these principles to every aspect of managing this project.
-Project maintainers who do not follow or enforce the Code of Conduct
-may be permanently removed from the project team.
+## 2. Expected Behavior
 
-This code of conduct applies both within project spaces and in public spaces
-when an individual is representing the project or its community.
+- Treat fellow participants, mentors, volunteers, judges, and venue staff with respect.
+- Collaborate openly inside your team and ask mentors when stuck without disrupting other teams.
+- Build and demonstrate your team's own work; clearly disclose any third-party libraries, templates, or AI tools used.
+- Keep all load testing, fault investigation, and experiments strictly scoped to your **local Docker Compose stack** (`localhost`).
 
-Instances of abusive, harassing, or otherwise unacceptable behavior
-may be reported by opening an issue
-or contacting one or more of the project maintainers.
+## 3. Unacceptable Behavior
 
-This Code of Conduct is adapted from the [Contributor Covenant](http://contributor-covenant.org), version 1.2.0,
-available at [http://contributor-covenant.org/version/1/2/0/](http://contributor-covenant.org/version/1/2/0/)
+The following will not be tolerated at the venue or in event channels:
+
+- Harassment, intimidation, derogatory comments, personal attacks, or unwelcome sexual attention.
+- Plagiarism or presenting another team's dashboards, code fixes, or recordings as your own.
+- Interfering with another team's laptop, containers, network traffic, or demo environment.
+- Pushing solution code, spoilers, or pull requests to shared organizer repositories.
+- Targeting any external website, API, cloud account, or venue network infrastructure with load tests or security probes.
+- Disruptive conduct during lightning talks, judging demos, or prize announcements.
+
+## 4. Reporting & Enforcement
+
+If you experience or witness unacceptable behavior, or notice any fairness issue during the hackathon:
+
+1. Alert any **Grafana & Friends Mumbai** organizer or on-site volunteer immediately (at the registration desk or stage area).
+2. All reports will be reviewed discreetly and fairly by the organizing team.
+
+Violations may result in a warning, score penalty, disqualification from judging, or removal from the venue at the organizers' discretion.
