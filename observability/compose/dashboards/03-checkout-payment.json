@@ -1,0 +1,92 @@
+{
+  "uid": "localkart-checkout-payment",
+  "title": "03 - LocalKart Checkout & Payment Reliability",
+  "tags": ["localkart", "checkout", "payment"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Retry Amplification: PlaceOrder RPS vs Payment Charge RPS",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "checkoutservice.PlaceOrder",
+          "expr": "sum(rate(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\"}[5m]))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "paymentservice.Charge",
+          "expr": "sum(rate(traces_span_metrics_calls_total{service_name=\"paymentservice\",span_name=~\".*Charge.*\"}[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Payment Failure Rate (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Charge Error Ratio",
+          "expr": "(sum(rate(traces_span_metrics_calls_total{service_name=\"paymentservice\",span_name=~\".*Charge.*\",status_code=\"STATUS_CODE_ERROR\"}[5m])) or vector(0)) / clamp_min(sum(rate(traces_span_metrics_calls_total{service_name=\"paymentservice\",span_name=~\".*Charge.*\"}[5m])), 1e-9)"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Cart Lookup Latency (p95 ms — Slow Redis Fault)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "exemplar": true,
+          "legendFormat": "cartservice.GetCart p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{service_name=\"cartservice\",span_name=~\".*GetCart.*\"}[5m])))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Shipping Failures (ShipOrder Error Rate)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "shippingservice.ShipOrder Error Ratio",
+          "expr": "(sum(rate(traces_span_metrics_calls_total{service_name=\"shippingservice\",span_name=~\".*ShipOrder.*\",status_code=\"STATUS_CODE_ERROR\"}[5m])) or vector(0)) / clamp_min(sum(rate(traces_span_metrics_calls_total{service_name=\"shippingservice\",span_name=~\".*ShipOrder.*\"}[5m])), 1e-9)"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit" } }
+    },
+    {
+      "id": 5,
+      "type": "logs",
+      "title": "Checkout, Payment & Shipping Fault Logs (Click TraceID -> Tempo)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=~\"checkoutservice|paymentservice|shippingservice\"} |~ \"payment_retry|inr_total_mismatch|processor_unavailable|live_shipping_failure|charge failed\""
+        }
+      ],
+      "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "grafana": {
+      "command": "C:\\Users\\Lokesh\\bin\\mcp-grafana\\mcp-grafana.exe",
+      "args": ["-t", "stdio"],
+      "env": {
+        "GRAFANA_URL": "http://localhost:3000",
+        "GRAFANA_USERNAME": "admin",
+        "GRAFANA_PASSWORD": "admin"
+      }
+    }
+  }
+}

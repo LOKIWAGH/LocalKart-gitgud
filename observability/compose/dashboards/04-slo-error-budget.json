@@ -1,0 +1,165 @@
+{
+  "uid": "localkart-slo-budget",
+  "title": "04 - LocalKart SLO & Error Budget Overview",
+  "tags": ["localkart", "slo", "error-budget"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "gauge",
+      "title": "Checkout Availability SLI (SLO: 99.0%)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - ((sum(rate(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\",status_code=\"STATUS_CODE_ERROR\"}[30m])) or vector(0)) / clamp_min(sum(rate(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\"}[30m])), 1e-9))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0.9,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0.97 },
+              { "color": "green", "value": 0.99 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "gauge",
+      "title": "Payment Success SLI (SLO: 98.0%)",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - ((sum(rate(traces_span_metrics_calls_total{service_name=\"paymentservice\",span_name=~\".*Charge.*\",status_code=\"STATUS_CODE_ERROR\"}[30m])) or vector(0)) / clamp_min(sum(rate(traces_span_metrics_calls_total{service_name=\"paymentservice\",span_name=~\".*Charge.*\"}[30m])), 1e-9))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0.85,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0.95 },
+              { "color": "green", "value": 0.98 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Checkout Error Budget Remaining (1% Budget)",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - (((sum(increase(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\",status_code=\"STATUS_CODE_ERROR\"}[1h])) or vector(0)) / clamp_min(sum(increase(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\"}[1h])), 1)) / 0.01)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0.25 },
+              { "color": "green", "value": 0.5 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Order Integrity SLI (SLO: 100%, 0 INR Mismatches)",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=\"checkoutservice\"} |= \"inr_total_mismatch\" [15m]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Checkout Error Budget Burn Rate (5m Short vs 30m Long)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "5m Short Burn Rate",
+          "expr": "((sum(rate(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\",status_code=\"STATUS_CODE_ERROR\"}[5m])) or vector(0)) / clamp_min(sum(rate(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\"}[5m])), 1e-9)) / 0.01"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "30m Long Burn Rate",
+          "expr": "((sum(rate(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\",status_code=\"STATUS_CODE_ERROR\"}[30m])) or vector(0)) / clamp_min(sum(rate(traces_span_metrics_calls_total{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\"}[30m])), 1e-9)) / 0.01"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Checkout Latency SLI (p95 vs 1000 ms SLO)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "exemplar": true,
+          "legendFormat": "PlaceOrder p95 (ms)",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{service_name=\"checkoutservice\",span_name=~\".*PlaceOrder.*\"}[5m])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1000 }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

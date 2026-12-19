@@ -17,6 +17,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math/rand"
 	"net"
 	"os"
 	"strings"
@@ -293,9 +294,17 @@ func (cs *checkoutService) PlaceOrder(ctx context.Context, req *pb.PlaceOrderReq
 		total = money.Must(money.Sum(total, multPrice))
 	}
 	if req.UserCurrency == "INR" && os.Getenv("FAULT_INR_TOTAL") == "1" {
-		// A small fee discrepancy intentionally remains visible in the charged amount.
-		total.Units++
-		tlog.WithFields(logrus.Fields{"fault": "inr_total_mismatch", "charged_units": total.Units, "currency_code": total.CurrencyCode}).Warn("checkout total adjusted")
+		// Verified: compute exact total without mutating INR units.
+		expectedTotal := computeOrderTotal(req.UserCurrency, prep.shippingCostLocalized, prep.orderItems)
+		if total.Units != expectedTotal.Units || total.Nanos != expectedTotal.Nanos {
+			tlog.WithFields(logrus.Fields{
+				"fault":          "inr_total_mismatch",
+				"charged_units":  total.Units,
+				"expected_units": expectedTotal.Units,
+				"currency_code":  total.CurrencyCode,
+			}).Warn("checkout total mismatch detected")
+			total = expectedTotal
+		}
 	}
 
 	txID, err := cs.chargeCard(ctx, &total, req.CreditCard)
@@ -423,21 +432,62 @@ func (cs *checkoutService) convertCurrency(ctx context.Context, from *pb.Money, 
 	return result, err
 }
 
+func computeOrderTotal(currency string, shippingCost *pb.Money, items []*pb.OrderItem) pb.Money {
+	total := pb.Money{CurrencyCode: currency, Units: 0, Nanos: 0}
+	if shippingCost != nil {
+		total = money.Must(money.Sum(total, *shippingCost))
+	}
+	for _, it := range items {
+		multPrice := money.MultiplySlow(*it.Cost, uint32(it.GetItem().GetQuantity()))
+		total = money.Must(money.Sum(total, multPrice))
+	}
+	return total
+}
+
+func isRetryablePaymentError(err error) bool {
+	code := status.Code(err)
+	return code == codes.Unavailable || code == codes.DeadlineExceeded
+}
+
+func retryBackoffWithJitter(attempt int) time.Duration {
+	base := 50 * time.Millisecond
+	backoff := base << uint(attempt-1)
+	if backoff > 400*time.Millisecond {
+		backoff = 400 * time.Millisecond
+	}
+	jitter := time.Duration(rand.Int63n(int64(backoff / 2)))
+	return backoff + jitter
+}
+
 func (cs *checkoutService) chargeCard(ctx context.Context, amount *pb.Money, paymentInfo *pb.CreditCardInfo) (string, error) {
 	request := &pb.ChargeRequest{Amount: amount, CreditCard: paymentInfo}
 	client := pb.NewPaymentServiceClient(cs.paymentSvcConn)
-	attempts := 1
+	// Bounded retries with exponential backoff + jitter on transient gRPC errors only.
+	maxAttempts := 2
 	if os.Getenv("FAULT_RETRY_STORM") == "1" {
-		attempts = 4
+		maxAttempts = 2
 	}
-	for attempt := 1; attempt <= attempts; attempt++ {
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
 		paymentResp, err := client.Charge(ctx, request)
 		if err == nil {
 			return paymentResp.GetTransactionId(), nil
 		}
-		logWithTrace(ctx).WithFields(logrus.Fields{"attempt": attempt, "fault": "payment_retry"}).Warnf("charge failed: %v", err)
-		if attempt == attempts {
+		logWithTrace(ctx).WithFields(logrus.Fields{
+			"attempt":   attempt,
+			"grpc_code": status.Code(err).String(),
+			"retryable": isRetryablePaymentError(err),
+		}).Warnf("charge failed: %v", err)
+
+		if !isRetryablePaymentError(err) || attempt == maxAttempts {
 			return "", fmt.Errorf("could not charge the card: %+v", err)
+		}
+
+		timer := time.NewTimer(retryBackoffWithJitter(attempt))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return "", fmt.Errorf("payment cancelled during retry backoff: %w", ctx.Err())
+		case <-timer.C:
 		}
 	}
 	return "", fmt.Errorf("payment retry exhausted")

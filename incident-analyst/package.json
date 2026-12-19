@@ -1,0 +1,12 @@
+{
+  "name": "localkart-incident-analyst",
+  "version": "1.0.0",
+  "description": "Isolated AI-powered Incident Analyst for LocalKart using Grafana telemetry and OpenAI Responses API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "openai": "^4.85.0"
+  }
+}

@@ -149,12 +149,17 @@ services:
 
   grafana:
     image: grafana/grafana:11.4.0
-    ports: ["3000:3000"]
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes: ["./observability/compose/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro", "grafana-data:/var/lib/grafana"]
+    volumes:
+      - "./observability/compose/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro"
+      - "./observability/compose/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:ro"
+      - "./observability/compose/dashboards:/var/lib/grafana/dashboards:ro"
+      - "./observability/compose/alerting:/etc/grafana/provisioning/alerting:ro"
+      - "grafana-data:/var/lib/grafana"
     mem_limit: 256m
     depends_on: [prometheus, loki, tempo]
 
