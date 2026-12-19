@@ -74,6 +74,7 @@ Track 1 explicitly requires:
 - **P2 (Optional):**
   1. Add dashboard provisioning config under `observability/compose/` (only if time remains and carefully tested) so dashboards auto-load on restart.
   2. Add Pyroscope datasource to `datasources.yaml` (test carefully first!).
+  3. **AI Incident Analyst (`incident-analyst/`):** Run the isolated Node.js service using the official OpenAI SDK (Responses API) to analyze live Grafana telemetry (`Prometheus`, `Loki`, `Tempo`). Only demonstrate after all 5 mandatory deliverables and `mcp-grafana` are working.
 
 ---
 
@@ -157,6 +158,23 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8081/admin/fault" -Content
 Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8081/admin/fault" -ContentType "application/json" -Body '{"enabled":false}'
 ```
 
+### E. Optional P2 Bonus: AI Incident Analyst (`incident-analyst/`)
+*(Do not prioritize over `mcp-grafana` or mandatory deliverables. Never hardcode or commit `OPENAI_API_KEY`.)*
+
+```powershell
+cd incident-analyst
+npm install
+$env:OPENAI_API_KEY="sk-..."
+npm start
+```
+
+- **Minimal UI:** `http://localhost:3001` (click **Analyze Incident**).
+- **API test:**
+  ```powershell
+  Invoke-RestMethod -Method Post -Uri "http://localhost:3001/api/analyze-incident" -ContentType "application/json" -Body '{"lookbackMinutes":15,"service":"all"}' | ConvertTo-Json -Depth 6
+  ```
+- **Rules:** Keep `OPENAI_API_KEY` in environment variables only; never redesign LocalKart's customer-facing `frontend`; AI only recommends remediation (never auto-executes fixes).
+
 ---
 
 ## 6. Final Live Demonstration Sequence (5–7 Minutes)
@@ -215,3 +233,4 @@ git checkout -b feature/integration-mcp
 - [ ] All 4 dashboards and alert rules verified live in Grafana.
 - [ ] Member 1's fix rebuilt and verified under `MONSOON_SURGE=1`.
 - [ ] Live second-fault (`127.0.0.1:8081/admin/fault`) rehearsed end-to-end and **reset to `false`**.
+- [ ] *(Optional P2)* AI Incident Analyst (`http://localhost:3001`) tested against live Grafana telemetry with `OPENAI_API_KEY` in env.

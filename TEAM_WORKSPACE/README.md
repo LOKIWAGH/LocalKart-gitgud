@@ -44,7 +44,7 @@ Grafana (`http://localhost:3000`, `admin` / `admin`) starts with **Prometheus**,
 | **Member 2** | `feature/tracing` | OpenTelemetry instrumentation audit, traces, exemplars, trace-to-log correlation | `member-2-tracing/` | [member-2-tracing/README.md](member-2-tracing/README.md) |
 | **Member 3** | `feature/dashboards` | Grafana dashboards (4), PromQL, SLIs/SLOs & error budgets | `member-3-dashboards/` | [member-3-dashboards/README.md](member-3-dashboards/README.md) |
 | **Member 4** | `feature/logs-profiling` | Loki logs, Pyroscope profiling, Grafana Unified Alerting | `member-4-logs-profiling/` | [member-4-logs-profiling/README.md](member-4-logs-profiling/README.md) |
-| **Member 5** | `feature/integration-mcp` | Integration, Docker Compose health, Grafana MCP, monsoon surge tests, final demo | `member-5-integration-mcp/` | [member-5-integration-mcp/README.md](member-5-integration-mcp/README.md) |
+| **Member 5** | `feature/integration-mcp` | Integration, Docker Compose health, Grafana MCP, monsoon surge tests, final demo *(+ optional P2 AI Incident Analyst)* | `member-5-integration-mcp/` | [member-5-integration-mcp/README.md](member-5-integration-mcp/README.md) |
 
 ---
 
@@ -148,6 +148,7 @@ Rules:
 - [ ] **SLOs & Alerts:** Error-budget burn rate + firing Grafana Unified Alerting rules with trace/log links.
 - [ ] **Code Fix & Recovery:** `src/checkoutservice/main.go` diff + measurable before/after drop in retries and `inr_total_mismatch`.
 - [ ] **Live Second-Fault Triage:** Real-time detection and root-cause isolation via Grafana + `mcp-grafana`.
+- [ ] *(Optional P2 Bonus)* **AI Incident Analyst (`incident-analyst/`):** Demonstrate `POST http://localhost:3001/api/analyze-incident` (or `http://localhost:3001` UI) generating a structured OpenAI incident report from live Grafana telemetry.
 
 ---
 
